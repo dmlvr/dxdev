@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 4. Текст в поле отличается от текста в списке</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 4. Текст в поле отличается от текста в списке</h1>
+    <p class="lead">S3 · T1323612, T1329479, T1322915. Решается существующим API, нужна только документация (A7).</p>
+
+    <section>
+        <h2>В списке «05 - BECKHAM», в поле «BECKHAM», поиск и по коду, и по имени</h2>
+        <p class="tickets">T1323612: список округов с кодом, после выбора показывать только имя</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: TextBox с обрезанным текстом в fieldTemplate</h3>
+                <p class="note">Текст поля формируется в шаблоне. Поиск при этом идёт по тексту TextBox пользователя.</p>
+                <div id="text-template"></div>
+            </div>
+            <div class="after">
+                <h3>Стало: displayExpr-функция + itemTemplate + searchExpr (уже есть)</h3>
+                <p class="note">Попробуйте искать «05», «BECK», «05 - B». Ничего нового не нужно, только пример в доках и в гайде миграции.</p>
+                <div id="text-display-expr"></div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const counties = [
+                { Value: '01', Display: '01 - ADAIR' },
+                { Value: '02', Display: '02 - ALFALFA' },
+                { Value: '05', Display: '05 - BECKHAM' },
+            ];
+
+            $('#text-template').dxSelectBox({
+                dataSource: counties,
+                valueExpr: 'Value',
+                displayExpr: 'Display',
+                value: '05',
+                searchEnabled: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item ? item.Display.substr(5) : '' }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            $('#text-display-expr').dxSelectBox({
+                dataSource: counties,
+                valueExpr: 'Value',
+                value: '05',
+                searchEnabled: true,
+                showClearButton: true,
+                // ▼▼▼ существующее API: displayExpr + itemTemplate + searchExpr ▼▼▼
+                displayExpr: (item) => (item ? item.Display.substr(5) : ''),
+                itemTemplate: (item) => item.Display,
+                searchExpr: ['Display', 'Value'],
+                // ▲▲▲ существующее API ▲▲▲
+            });
+        });
+    </script>
+</body>
+</html>

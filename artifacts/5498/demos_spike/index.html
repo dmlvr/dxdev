@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>fieldTemplate research demos</title>
+  <link rel="stylesheet" href="../demos.css">
+</head>
+<body>
+  <div class="nav"><a href="../index.html">← все наборы</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+  <h1>После спайка: fieldTemplate → новое API</h1>
+  <p class="lead">Сборка ветки <code>27_1_field_template_7_tagbox_content_template</code> (весь стек из 7 PR, <code>builds/spike</code>). На каждой странице слева «было» (fieldTemplate), справа «стало» (новое или существующее API). Красная колонка — замены нет.</p>
+  <h2>Шаг 1. Почему fieldTemplate задепрекейтили</h2>
+  <ul><li><a href="01_why.html">01_why.html</a> — пересоздание input, контракт E1010, фокус при обновлении value</li></ul>
+  <h2>Шаги 2–3. Задачи пользователей: было → стало</h2>
+  <table border="1" cellpadding="6" style="border-collapse:collapse;font-size:14px">
+    <tr><th>Демка</th><th>Задача</th><th>Тикеты</th><th>Чем заменяем</th></tr>
+    <tr><td><a href="t1_mask.html">t1</a></td><td>Маска на поле</td><td>T1318041</td><td>mask на SelectBox (SPIKE B3a, локальный фикс в select_box.ts, не в PR)</td></tr>
+    <tr><td><a href="t2_tags.html">t2</a></td><td>Теги + дерево в выпадашке</td><td>T1040029, T1318409, T1337078, T1323612</td><td>TagBox.contentTemplate (PR 7)</td></tr>
+    <tr><td><a href="t3_custom_editor.html">t3</a></td><td>Свой редактор вместо input</td><td>T1322421</td><td style="color:#b91c1c">пробел (решение B6)</td></tr>
+    <tr><td><a href="t4_text.html">t4</a></td><td>Текст в поле ≠ текст в списке</td><td>T1323612, T1329479, T1322915</td><td>displayExpr + searchExpr (уже есть)</td></tr>
+    <tr><td><a href="t5_value_visual.html">t5</a></td><td>Значение картинкой / стилем</td><td>T1322421, T1337762, T1324405, T1318482</td><td>valueTemplate (PR 5–6), пустота по value (PR 4)</td></tr>
+    <tr><td><a href="t6_addons.html">t6</a></td><td>Контент перед кнопками</td><td>T1318482, T1327350, T1324405</td><td>afterTemplate перед кнопками (PR 3), flex (PR 2)</td></tr>
+    <tr><td><a href="t7_summary.html">t7</a></td><td>«N selected»</td><td>T925203</td><td>DropDownBox.valueTemplate без загрузки (PR 6)</td></tr>
+    <tr><td><a href="m_both_options.html">m</a></td><td>Обёртка с обеими опциями</td><td>T1327350</td><td>fieldAddons отключает fieldTemplate (PR 1)</td></tr>
+  </table>
+</body>
+</html>

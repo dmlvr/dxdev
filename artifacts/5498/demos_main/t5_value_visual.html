@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 5. Показать выбранное значение не текстом (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 5. Показать выбранное значение не текстом (main)</h1>
+    <p class="lead">S4 + S5 · T1322421 (Zach), T1337762, T1324405, T1318482.</p>
+
+    <section>
+        <h2>Стиль текста зависит от данных (цвет статуса)</h2>
+        <p class="tickets">T1322421 (Zach): «альтернативы есть, но все неуклюжие: нужно new JS() и в contentReady, и в selectionChanged»</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">readOnly TextBox в шаблоне, onContentReady красит его input. Перерисовывается при каждом изменении value.</p>
+                <div id="status-template"></div>
+            </div>
+            <div class="gap">
+                <h3>Без fieldTemplate: публичный inputAttr + onValueChanged</h3>
+                <p class="note">Клиент красил input через внутренний класс в onContentReady и onSelectionChanged. Хватает публичного API: начальный стиль в <code>inputAttr</code>, при смене value — <code>option('inputAttr', ...)</code>. Внутренние классы не нужны.</p>
+                <ul class="note">
+                    <li class="problem">императивно: стиль считается в двух местах (начальное значение и обработчик);</li>
+                    <li class="problem">стилизуется весь input, разметку внутри текста (жирная часть + обычная) так не сделать.</li>
+                </ul>
+                <div id="status-handlers"></div>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-docs">уже есть · документация</span> Пример с <code>inputAttr</code> в доках и гайде миграции.</li>
+                <li><span class="badge badge-new">новое API</span> B1a <code>valueTemplate</code> (PR 5–6) нужен только для разметки внутри значения; под вопросом (обсуждение 2026-12-15).</li>
+            </ul>
+        </div>
+    </section>
+
+    <section>
+        <h2>Картинка/цвет вместо текста</h2>
+        <p class="tickets">T1337762: логотип вместо текста; ответ поддержки — beforeTemplate + displayExpr, возвращающий '', + placeholder: ''</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">Квадрат цвета и readOnly TextBox в гриде. Без TextBox нельзя (E1010).</p>
+                <div id="color-template"></div>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: ответ поддержки</h3>
+                <p class="note">Квадрат в beforeTemplate, текст input гасим через displayExpr. <code>displayExpr</code> задаёт текст и в списке, поэтому нужен <code>itemTemplate</code> (поддержка: «keep your existing item template»), иначе список пустой.</p>
+                <ul class="note">
+                    <li class="problem">A3: текст пустой, поэтому редактор считается пустым (<code>dx-texteditor-empty</code>);</li>
+                    <li class="problem">из-за этого крестик очистки скрыт, хотя value задан;</li>
+                    <li class="problem">placeholder рисуется поверх картинки, если его не обнулить (второе поле).</li>
+                </ul>
+                <div class="label">1) placeholder: '' (как советует поддержка)</div>
+                <div id="color-addons"></div>
+                <div class="label">2) с обычным placeholder</div>
+                <div id="color-addons-placeholder"></div>
+                <div class="label">3) альтернатива поддержки: displayExpr возвращает ' ' — крестик есть, placeholder на месте; в input пробел</div>
+                <div id="color-addons-space"></div>
+                <div class="label">4) displayValueFormatter: () =&gt; '' — гасит только поле, список без itemTemplate; A3 как в 1–2</div>
+                <div id="color-addons-formatter"></div>
+                <pre id="color-addons-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-bug">фикс бага</span> A3: у drop-down редакторов пустота определяется по value, а не по тексту (PR 4). Тогда варианты 1, 2 и 4 работают с placeholder и крестиком, без пробела из варианта 3.</li>
+                <li><span class="badge badge-docs">уже есть · документация</span> beforeTemplate + <code>displayValueFormatter</code> (вариант 4) в доках и гайде миграции.</li>
+                <li><span class="badge badge-new">новое API</span> B1a <code>valueTemplate</code> (PR 5–6) после A3 здесь не обязателен; под вопросом.</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const statuses = [
+                { text: 'New', color: '#2563eb' },
+                { text: 'Done', color: '#16a34a' },
+                { text: 'Blocked', color: '#dc2626' },
+            ];
+            const colors = [
+                { id: 1, name: 'Yellow', hex: '#facc15' },
+                { id: 2, name: 'Green', hex: '#22c55e' },
+                { id: 3, name: 'Red', hex: '#ef4444' },
+            ];
+            const swatch = (hex) => $('<span class="swatch">').css('background', hex);
+
+            $('#status-template').dxSelectBox({
+                items: statuses,
+                valueExpr: 'text',
+                displayExpr: 'text',
+                value: 'Blocked',
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({
+                        value: item?.text,
+                        readOnly: true,
+                        onContentReady: (e) => e.component.$element().find('input').css({ color: item?.color, fontWeight: 'bold' }),
+                    }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            const statusStyle = (value) => {
+                const status = statuses.find((item) => item.text === value);
+                return { style: status ? `color: ${status.color}; font-weight: bold` : '' };
+            };
+            $('#status-handlers').dxSelectBox({
+                items: statuses,
+                valueExpr: 'text',
+                displayExpr: 'text',
+                value: 'Blocked',
+                // ▼▼▼ существующее API: inputAttr + onValueChanged ▼▼▼
+                inputAttr: statusStyle('Blocked'),
+                onValueChanged: (e) => e.component.option('inputAttr', statusStyle(e.value)),
+                // ▲▲▲ существующее API ▲▲▲
+            });
+
+            $('#color-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>')
+                        .css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '8px', marginLeft: '8px' })
+                        .append(swatch(item?.hex ?? 'transparent'), $('<div>').dxTextBox({ value: item?.name, readOnly: true }))
+                        .appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            const colorAddons = $('#color-addons').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                value: 2,
+                showClearButton: true,
+                placeholder: '',
+                displayExpr: () => '',
+                itemTemplate: (item) => $('<div>').append(swatch(item.hex).css('margin-right', '8px'), item.name),
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { if (item) $(container).append(swatch(item.hex).css('margin-left', '8px')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const colorAddonsPlaceholder = $('#color-addons-placeholder').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                value: 2,
+                showClearButton: true,
+                placeholder: 'Выберите цвет',
+                displayExpr: () => '',
+                itemTemplate: (item) => $('<div>').append(swatch(item.hex).css('margin-right', '8px'), item.name),
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { if (item) $(container).append(swatch(item.hex).css('margin-left', '8px')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const colorAddonsSpace = $('#color-addons-space').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                value: 2,
+                showClearButton: true,
+                placeholder: 'Выберите цвет',
+                displayExpr: (item) => (item ? ' ' : ''), // a space: the editor is not "empty"
+                itemTemplate: (item) => $('<div>').append(swatch(item.hex).css('margin-right', '8px'), item.name),
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { if (item) $(container).append(swatch(item.hex).css('margin-left', '8px')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const colorAddonsFormatter = $('#color-addons-formatter').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                showClearButton: true,
+                placeholder: '',
+                displayValueFormatter: () => '', // the field only; the list keeps displayExpr
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { if (item) $(container).append(swatch(item.hex).css('margin-left', '8px')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const describe = (sb) => `value: ${sb.option('value')}, dx-texteditor-empty: ${sb.$element().hasClass('dx-texteditor-empty')}`;
+            setInterval(() => {
+                $('#color-addons-status').text([colorAddons, colorAddonsPlaceholder, colorAddonsSpace, colorAddonsFormatter].map((sb, i) => `${i + 1}) ${describe(sb)}`).join('\n'));
+            }, 300);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 1. Маска на поле SelectBox</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 1. Маска на поле SelectBox</h1>
+    <p class="lead">S1 · T1318041. В стеке PR этого нет. Сборка <code>builds/spike</code> пересобрана 2026-12-15 с <b>локальным незакоммиченным фиксом B3a</b> в <code>select_box.ts</code> на ветке 7: правая колонка показывает, что получится с фиксом. Ввод проверяйте в обычном браузере: в панели браузера Claude у страницы нет фокуса окна.</p>
+
+    <section>
+        <h2>Ввод значения по маске 00-00 с подсказками из списка</h2>
+        <p class="tickets">T1318041 (Angular, dx-text-box с mask внутри dx-select-box). В 2019 это был поддерживаемый и чиненый сценарий (T846289).</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: TextBox с mask в fieldTemplate</h3>
+                <p class="note">Наберите цифры: маска работает, потому что input принадлежит TextBox пользователя.</p>
+                <div id="mask-template"></div>
+                <pre id="mask-template-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>Стало: mask прямо на SelectBox (SPIKE B3a, локально)</h3>
+                <p class="note">Наберите цифры в любое поле справа: маска видна сразу, буквы не принимаются, как в левом примере. Что сделал фикс: на main <code>SelectBox._renderValue</code> переопределён без <code>super</code>, поэтому вывод маски в input не вызывался. Теперь SelectBox сам пропускает свой отображаемый текст через маску (<code>_renderDisplayText</code>), при вводе рисует текст маски (<code>_displayMask</code>), ищет по набранной части без заглушек (<code>_searchValue</code>), а нетронутая маска <code>__-__</code> больше не становится custom value (A5).</p>
+                <div class="label">mask, только значения из списка</div>
+                <div id="mask-list"></div>
+                <div class="label">mask + acceptCustomValue: введите 98-76, уйдите из поля → value "98-76"; клик и уход без ввода → value null</div>
+                <div id="mask-custom"></div>
+                <div class="label">mask + searchEnabled: наберите 5 → в списке 56-78 (ищется «5», не «5_-__»)</div>
+                <div id="mask-search"></div>
+                <pre id="mask-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const items = ['12-34', '56-78'];
+
+            const maskTemplate = $('#mask-template').dxSelectBox({
+                items,
+                acceptCustomValue: true,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, container) {
+                    $('<div>').dxTextBox({ value, mask: '00-00' }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            // SPIKE B3a (локальный фикс на ветке 7, не в PR): mask прямо на SelectBox
+            const maskList = $('#mask-list').dxSelectBox({
+                items,
+                showClearButton: true,
+                // ▼▼▼ SPIKE API B3a: mask на SelectBox (локальный фикс, не в PR) ▼▼▼
+                mask: '00-00',
+                // ▲▲▲ mask ▲▲▲
+            }).dxSelectBox('instance');
+
+            const maskCustom = $('#mask-custom').dxSelectBox({
+                items,
+                showClearButton: true,
+                // ▼▼▼ SPIKE API B3a: mask на SelectBox (локальный фикс, не в PR) ▼▼▼
+                mask: '00-00',
+                // ▲▲▲ mask ▲▲▲
+                acceptCustomValue: true,
+            }).dxSelectBox('instance');
+
+            const maskSearch = $('#mask-search').dxSelectBox({
+                items,
+                showClearButton: true,
+                // ▼▼▼ SPIKE API B3a: mask на SelectBox (локальный фикс, не в PR) ▼▼▼
+                mask: '00-00',
+                // ▲▲▲ mask ▲▲▲
+                searchEnabled: true,
+            }).dxSelectBox('instance');
+
+            const describe = (sb) => `value: ${JSON.stringify(sb.option('value'))}, input: ${JSON.stringify(sb.$element().find('.dx-texteditor-input').val())}`;
+            setInterval(() => {
+                $('#mask-template-status').text(describe(maskTemplate));
+                $('#mask-status').text([maskList, maskCustom, maskSearch].map((sb, i) => `${i + 1}) ${describe(sb)}`).join('\n'));
+            }, 300);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>main сейчас: fieldTemplate vs fieldAddons</title>
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+</head>
+<body>
+    <div class="nav"><a href="../index.html">← все наборы</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>main сейчас: fieldTemplate vs fieldAddons</h1>
+    <p class="lead">Сборка main (<code>builds/main</code>). Слева решение клиента на fieldTemplate, справа то, что получается на fieldAddons (или что советовала поддержка), и проблемы, из-за которых клиенты не могут перейти. Внизу каждой секции «Как фиксим».</p>
+    <p class="note">
+        <span class="badge badge-new">новое API</span>
+        <span class="badge badge-bug">фикс бага</span>
+        <span class="badge badge-docs">уже есть · документация</span>
+        <span class="badge badge-keep">нет API · только за большую цену (исключение)</span>
+    </p>
+    <h2>Шаг 1. Почему fieldTemplate задепрекейтили</h2>
+    <ul><li><a href="01_why.html">01_why.html</a> — пересоздание input, контракт E1010, фокус при обновлении value</li></ul>
+    <h2>Задачи клиентов</h2>
+    <table border="1" cellpadding="6" style="border-collapse:collapse;font-size:14px">
+        <tr><th>Демка</th><th>Задача</th><th>Тикеты</th><th>Проблема на fieldAddons</th><th>Как фиксим</th></tr>
+        <tr><td><a href="t1_mask.html">t1</a></td><td>Маска на поле</td><td>T1318041</td><td>input не настроить; mask на SelectBox неофициальный, маска не видна, A5</td><td><span class="badge badge-bug">фикс багов</span><span class="badge badge-docs">документация</span> B3a, в стеке нет</td></tr>
+        <tr><td><a href="t2_tags.html">t2</a></td><td>Теги + дерево в выпадашке</td><td>T1040029, T1318409, T1337078, T1323612</td><td>TagBox в beforeTemplate работает, но это редактор в редакторе: пересоздаётся на каждое value, два input, теги в ширине аддона (A2), крестик DropDownBox скрыт (A3)</td><td><span class="badge badge-new">новое API</span> TagBox.contentTemplate (PR 7)</td></tr>
+        <tr><td><a href="t3_custom_editor.html">t3</a></td><td>Свой редактор вместо input</td><td>T1322421</td><td>редактор в beforeTemplate работает как обходной путь, но пересоздаётся на каждое value; данные шаблона — selectedItem, не value</td><td><span class="badge badge-docs">обходной путь</span> <span class="badge badge-keep">API нет</span> решение B6</td></tr>
+        <tr><td><a href="t4_text.html">t4</a></td><td>Текст в поле ≠ текст в списке</td><td>T1323612, T1329479, T1322915</td><td>fieldAddons не нужны</td><td><span class="badge badge-docs">уже есть</span> displayExpr + searchExpr (A7)</td></tr>
+        <tr><td><a href="t5_value_visual.html">t5</a></td><td>Значение картинкой / стилем</td><td>T1322421, T1337762, T1324405, T1318482</td><td>стиль: публичный inputAttr + onValueChanged; картинка: beforeTemplate + пустой текст, A3 (крестик скрыт, placeholder поверх) или пробел как обход</td><td><span class="badge badge-bug">фикс бага</span> A3 (PR 4) <span class="badge badge-new">новое API</span> valueTemplate (PR 5–6)</td></tr>
+        <tr><td><a href="t6_addons.html">t6</a></td><td>Контент перед кнопками</td><td>T1318482, T1327350, T1324405</td><td>A1: afterTemplate после стрелки; A2: аддон сжимается</td><td><span class="badge badge-bug">фикс багов</span> A1 (PR 3), A2 (PR 2)</td></tr>
+        <tr><td><a href="t7_summary.html">t7</a></td><td>«N selected»</td><td>T925203</td><td>support: грузит все элементы, аддон сжат, крестик скрыт; без dataSource у DropDownBox + displayValueFormatter по value — 0 загрузок</td><td><span class="badge badge-docs">обходной путь</span> без dataSource; <span class="badge badge-bug">фикс багов</span> A2, A3; B4a кэш; <span class="badge badge-new">новое API</span> B4b опция «не грузить»</td></tr>
+        <tr><td><a href="m_both_options.html">m</a></td><td>Обёртка с обеими опциями</td><td>T1327350</td><td>A4: редактор «наполовину»</td><td><span class="badge badge-bug">фикс бага</span> A4 (PR 1)</td></tr>
+    </table>
+</body>
+</html>

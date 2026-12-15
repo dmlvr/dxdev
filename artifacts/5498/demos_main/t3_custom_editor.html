@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 3. Свой редактор вместо input (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 3. Свой редактор вместо input (main)</h1>
+    <p class="lead">S2′ · T1322421 (Štěpán, Vue: StringEditor/NumberEditor вместо input); похожее требование в T1323612: «full input replacement, including parsing, formatting, and value propagation».</p>
+
+    <section>
+        <h2>Число со спином и форматом + список типовых значений</h2>
+        <p class="tickets">T1322421: fieldTemplate с собственными компонентами-редакторами, acceptCustomValue: true. Поддержка предложила только отключить warning.</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">В поле настоящий NumberBox: формат, спин-кнопки, только цифры.</p>
+                <div id="number-template"></div>
+                <pre id="number-template-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: NumberBox в beforeTemplate (редактор в редакторе)</h3>
+                <p class="note">Тот же приём, что в t2: настоящий NumberBox в аддоне, value синхронизируется руками. Формат, спин и тип number есть, значения не из списка (37) тоже. Проблемы:</p>
+                <ul class="note">
+                    <li class="problem">NumberBox пересоздаётся при каждом изменении value (счётчик ниже): после Enter или клика по спину в поле уже другой input, фокус старого теряется, зажатый спин, скорее всего, прервётся (в панели не проверить, нужен обычный браузер);</li>
+                    <li class="problem">в <code>beforeTemplate</code> SelectBox передаёт <b>selectedItem</b>, а не value: для 37 придёт <code>null</code>, value нужно брать из виджета;</li>
+                    <li class="problem">свой пустой input SelectBox остаётся (второй Tab-стоп, место), текст гасим <code>displayValueFormatter</code>; крестик скрыт (A3).</li>
+                </ul>
+                <div id="number-addon"></div>
+                <pre id="number-addon-status" class="status"></pre>
+                <div class="label">для сравнения: просто acceptCustomValue (value строкой, без формата и спина)</div>
+                <div id="number-custom"></div>
+                <pre id="number-custom-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-docs">уже есть · документация</span> Временный ответ поддержке: редактор в <code>beforeTemplate</code>, как выше. Проблемы с пересозданием остаются.</li>
+                <li><span class="badge badge-keep">нет API · только за большую цену (исключение)</span> Официального API «свой редактор вместо input» нет, у конкурентов тоже. Решение B6: удалить fieldTemplate и принять пробел (B6a), оставить его как «продвинутое» API без подключения input (B6b) или отложить удаление (B6c).</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const items = [10, 25, 50, 100];
+
+            const numberTemplate = $('#number-template').dxSelectBox({
+                items,
+                value: 25,
+                acceptCustomValue: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, container) {
+                    $('<div>').dxNumberBox({ value, format: '#0 шт', showSpinButtons: true, min: 0 }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            let numberAddonsCreated = 0;
+            let numberAddon; // used inside beforeTemplate, which runs during construction
+            numberAddon = $('#number-addon').dxSelectBox({
+                items,
+                value: 25,
+                displayValueFormatter: () => '', // hides the SelectBox's own text
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate(selectedItem, container) { // selectedItem, not value: null for 37
+                        numberAddonsCreated += 1;
+                        $('<div>').dxNumberBox({
+                            value: numberAddon ? numberAddon.option('value') : 25,
+                            format: '#0 шт',
+                            showSpinButtons: true,
+                            min: 0,
+                            onValueChanged: (e) => numberAddon.option('value', e.value),
+                        }).appendTo(container);
+                    },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            // ✖ НЕТ API: input SelectBox на NumberBox заменяется только вложенным редактором (выше) или дорогими B6d/B6e
+            const numberCustom = $('#number-custom').dxSelectBox({
+                items,
+                value: 25,
+                acceptCustomValue: true,
+            }).dxSelectBox('instance');
+
+            const describe = (sb) => `value: ${JSON.stringify(sb.option('value'))} (${typeof sb.option('value')})`;
+            setInterval(() => {
+                $('#number-template-status').text(describe(numberTemplate));
+                $('#number-custom-status').text(describe(numberCustom));
+                $('#number-addon-status').text(`${describe(numberAddon)}\nсоздано NumberBox: ${numberAddonsCreated}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

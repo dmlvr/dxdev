@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 4. Текст в поле отличается от текста в списке (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 4. Текст в поле отличается от текста в списке (main)</h1>
+    <p class="lead">S3 · T1323612, T1329479 (перевод через pipes), T1322915 (HTML-сущность &amp;sup3;). Клиенты пишут «fieldAddons здесь бесполезны» — и это так, но fieldAddons здесь и не нужны.</p>
+
+    <section>
+        <h2>В списке «05 - BECKHAM», в поле «BECKHAM», поиск и по коду, и по имени</h2>
+        <p class="tickets">T1323612: список округов с кодом, после выбора показывать только имя</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">Текст поля формируется в шаблоне, TextBox пересоздаётся на каждое изменение.</p>
+                <div id="text-template"></div>
+                <pre id="text-template-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>Без fieldAddons: displayExpr-функция + itemTemplate + searchExpr</h3>
+                <p class="note">Уже работает на main. В <code>value</code> лежит код (<code>'05'</code>), в поле данных <code>Display</code> — полная запись (<code>'05 - BECKHAM'</code>), <code>displayExpr</code> отрезает код для поля. Ищите «05», «BECK», «05 - B». Перевод и HTML-сущности решаются тем же displayExpr (вернуть переведённую или раскодированную строку).</p>
+                <div id="text-display-expr"></div>
+                <pre id="text-display-expr-status" class="status"></pre>
+                <div class="label">без searchExpr: «05» и «05 - B» ничего не находят</div>
+                <p class="note">По умолчанию поиск идёт по <code>displayExpr</code>, а он возвращает только «BECKHAM». Поэтому <code>searchExpr</code> нужен, но достаточно <code>'Display'</code>: код уже входит в полную запись, отдельно искать по <code>Value</code> не нужно.</p>
+                <div id="text-no-search-expr"></div>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-docs">уже есть · документация</span> A7: пример в доках и раздел в гайде миграции с fieldTemplate.</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const counties = [
+                { Value: '05', Display: '05 - BECKHAM' },
+                { Value: '07', Display: '07 - RONALDO' },
+                { Value: '09', Display: '09 - FERMINO' },
+                { Value: '11', Display: '11 - SALAH' },
+            ];
+
+            const textTemplate = $('#text-template').dxSelectBox({
+                dataSource: counties,
+                valueExpr: 'Value',
+                displayExpr: 'Display',
+                value: '05',
+                searchEnabled: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item ? item.Display.substr(5) : '' }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            const textDisplayExpr = $('#text-display-expr').dxSelectBox({
+                dataSource: counties,
+                valueExpr: 'Value',
+                value: '05',
+                searchEnabled: true,
+                showClearButton: true,
+                // ▼▼▼ существующее API: displayExpr + itemTemplate + searchExpr ▼▼▼
+                displayExpr: (item) => (item ? item.Display.substr(5) : ''),
+                itemTemplate: (item) => item.Display,
+                searchExpr: 'Display', // the full record already contains the code
+                // ▲▲▲ существующее API ▲▲▲
+            }).dxSelectBox('instance');
+
+            $('#text-no-search-expr').dxSelectBox({
+                dataSource: counties,
+                valueExpr: 'Value',
+                searchEnabled: true,
+                showClearButton: true,
+                displayExpr: (item) => (item ? item.Display.substr(5) : ''),
+                itemTemplate: (item) => item.Display,
+                // no searchExpr: search uses displayExpr, i.e. the name only
+            });
+
+            const describe = (sb) => {
+                const item = sb.option('selectedItem');
+                return `value: ${JSON.stringify(sb.option('value'))}\nselectedItem.Display: ${JSON.stringify(item?.Display ?? null)}\nв поле: ${JSON.stringify(sb.$element().find('.dx-texteditor-input').val())}`;
+            };
+            setInterval(() => {
+                $('#text-template-status').text(describe(textTemplate));
+                $('#text-display-expr-status').text(describe(textDisplayExpr));
+            }, 300);
+        });
+    </script>
+</body>
+</html>

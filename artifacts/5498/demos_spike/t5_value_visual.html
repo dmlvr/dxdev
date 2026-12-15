@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 5. Показать выбранное значение не текстом</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 5. Показать выбранное значение не текстом</h1>
+    <p class="lead">S4 + S5 · T1322421 (Zach), T1337762, T1324405, T1318482. Новое API: valueTemplate (PR 5–6, B1a) и «пустота по value» (PR 4, A3).</p>
+
+    <section>
+        <h2>Стиль текста зависит от данных (цвет статуса)</h2>
+        <p class="tickets">T1322421 (Zach, ASP.NET MVC): TextBox readOnly в fieldTemplate + onContentReady красит input</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: красим input TextBox из fieldTemplate</h3>
+                <p class="note">Императивно лезут в &lt;input&gt; и ставят color. Работает, но это стилизация чужого input на каждом рендере.</p>
+                <div id="status-template"></div>
+            </div>
+            <div class="after">
+                <h3>Стало: valueTemplate</h3>
+                <p class="note">Шаблон рисует значение поверх input. Input остаётся редакторским и хранит текст для скринридера (сам текст прозрачный).</p>
+                <div id="status-value-template"></div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Цвет вместо текста</h2>
+        <p class="tickets">T1337762 (логотип вместо текста), T1324405 (квадрат цвета + имя)</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: fieldTemplate (квадрат + TextBox)</h3>
+                <p class="note">Квадрат цвета и readOnly TextBox в гриде. Без TextBox нельзя (E1010).</p>
+                <div id="color-template"></div>
+            </div>
+            <div class="after">
+                <h3>Стало: valueTemplate</h3>
+                <p class="note">Любая разметка, TextBox не нужен. Пустое значение → обычный placeholder.</p>
+                <div id="color-value-template"></div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Обходной путь без valueTemplate: beforeTemplate + пустой текст</h2>
+        <p class="tickets">Ответ поддержки в T1337762</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: ответ поддержки (placeholder: '')</h3>
+                <p class="note">На main редактор с пустым текстом считался пустым: placeholder наложился бы на картинку, а крестик пропадал. Поэтому поддержка советовала placeholder: ''.</p>
+                <div id="empty-support"></div>
+                <pre id="empty-support-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>Стало: пустота считается по value (PR 4, A3)</h3>
+                <p class="note">Value задан, значит редактор не пустой: placeholder скрыт, крестик виден. Нажмите крестик — placeholder вернётся.</p>
+                <div id="empty-by-value"></div>
+                <pre id="empty-by-value-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Граница valueTemplate: поле с поиском</h2>
+        <p class="tickets">Решение B1a vs B1b: показывать шаблон только когда поле нередактируемое, или и в редактируемом без фокуса</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: fieldTemplate + searchEnabled</h3>
+                <p class="note">fieldTemplate работает и с поиском: пользователь печатает в свой TextBox.</p>
+                <div id="search-template"></div>
+            </div>
+            <div class="gap">
+                <h3>Стало (B1a): шаблон не применяется</h3>
+                <p class="note">При searchEnabled/acceptCustomValue valueTemplate молча игнорируется, виден обычный текст. Так же делают Kendo и Syncfusion. B1b — открытый вопрос.</p>
+                <div id="search-value-template"></div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const statuses = [
+                { text: 'New', color: '#2563eb', cls: 'status-new' },
+                { text: 'Done', color: '#16a34a', cls: 'status-done' },
+                { text: 'Blocked', color: '#dc2626', cls: 'status-blocked' },
+            ];
+            const colors = [
+                { id: 1, name: 'Yellow', hex: '#facc15' },
+                { id: 2, name: 'Green', hex: '#22c55e' },
+                { id: 3, name: 'Red', hex: '#ef4444' },
+            ];
+            const swatch = (hex) => $('<span class="swatch">').css('background', hex);
+            const colorRow = (item) => $('<div>').css({ display: 'flex', gap: '8px', alignItems: 'center' }).append(swatch(item.hex), item.name);
+
+            // Text style by data
+            $('#status-template').dxSelectBox({
+                items: statuses,
+                valueExpr: 'text',
+                displayExpr: 'text',
+                value: 'Blocked',
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({
+                        value: item?.text,
+                        readOnly: true,
+                        onContentReady: (e) => e.component.$element().find('input').css({ color: item?.color, fontWeight: 'bold' }),
+                    }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            $('#status-value-template').dxSelectBox({
+                items: statuses,
+                valueExpr: 'text',
+                displayExpr: 'text',
+                value: 'Blocked',
+                // ▼▼▼ SPIKE API: valueTemplate (PR 5–6) ▼▼▼
+                valueTemplate: (item) => $('<span>').addClass(item.cls).text(item.text),
+                // ▲▲▲ valueTemplate ▲▲▲
+            });
+
+            // Color instead of text
+            $('#color-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>')
+                        .css({ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', columnGap: '8px', marginLeft: '8px' })
+                        .append(swatch(item?.hex ?? 'transparent'), $('<div>').dxTextBox({ value: item?.name, readOnly: true }))
+                        .appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            $('#color-value-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                showClearButton: true,
+                placeholder: 'Выберите цвет',
+                itemTemplate: colorRow,
+                // ▼▼▼ SPIKE API: valueTemplate (PR 5–6) ▼▼▼
+                valueTemplate: colorRow,
+                // ▲▲▲ valueTemplate ▲▲▲
+            });
+
+            // Emptiness
+            const emptySupport = $('#empty-support').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                value: 3,
+                showClearButton: true,
+                placeholder: '',
+                displayExpr: () => '',
+                itemTemplate: (item) => $('<div>').append(swatch(item.hex).css('margin-right', '8px'), item.name), // displayExpr also sets the list text
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { if (item) $(container).append(swatch(item.hex).css('margin-left', '8px')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const emptyByValue = $('#empty-by-value').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                value: 3,
+                showClearButton: true,
+                placeholder: 'Выберите цвет',
+                displayExpr: () => '',
+                itemTemplate: (item) => $('<div>').append(swatch(item.hex).css('margin-right', '8px'), item.name), // displayExpr also sets the list text
+                // ▼▼▼ fieldAddons — пустота по value (SPIKE: PR 4, A3) ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { if (item) $(container).append(swatch(item.hex).css('margin-left', '8px')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            // Searchable field
+            $('#search-template').dxSelectBox({
+                items: statuses,
+                valueExpr: 'text',
+                displayExpr: 'text',
+                value: 'Done',
+                searchEnabled: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({
+                        value: item?.text,
+                        onContentReady: (e) => e.component.$element().find('input').css('color', item?.color),
+                    }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            // ✖ НЕТ РЕШЕНИЯ: при searchEnabled valueTemplate не применяется (B1a); B1b — открытый вопрос
+            $('#search-value-template').dxSelectBox({
+                items: statuses,
+                valueExpr: 'text',
+                displayExpr: 'text',
+                value: 'Done',
+                searchEnabled: true,
+                // ▼▼▼ SPIKE API: valueTemplate (PR 5–6) ▼▼▼
+                valueTemplate: (item) => $('<span>').addClass(item.cls).text(item.text),
+                // ▲▲▲ valueTemplate ▲▲▲
+            });
+
+            setInterval(() => {
+                $('#empty-support-status').text(`dx-texteditor-empty: ${emptySupport.$element().hasClass('dx-texteditor-empty')}`);
+                $('#empty-by-value-status').text(`dx-texteditor-empty: ${emptyByValue.$element().hasClass('dx-texteditor-empty')}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

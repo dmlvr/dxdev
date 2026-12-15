@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 2. Теги в поле + дерево в выпадашке</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 2. Теги в поле + дерево в выпадашке</h1>
+    <p class="lead">S2 · T1040029 (официальный пример DevExpress), T1318409, T1337078, T1323612. Самый частый случай «без обходного пути».</p>
+
+    <section>
+        <h2>Выбор узлов дерева, выбранное показывается тегами</h2>
+        <p class="tickets">Пример T1040029: DropDownBox.contentTemplate = TreeView, DropDownBox.fieldTemplate = TagBox</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: DropDownBox + TagBox в fieldTemplate</h3>
+                <p class="note">В поле живёт целый TagBox. Его value руками синхронизируют с DropDownBox и деревом. При каждом изменении value TagBox пересоздаётся.</p>
+                <div id="tags-template"></div>
+                <pre id="tags-template-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>Стало: TagBox.contentTemplate (PR 7, B5b)</h3>
+                <p class="note">Наоборот: берём TagBox (теги, клавиатура, удаление тегов уже есть) и подменяем ему содержимое выпадашки. Синхронизация value ↔ дерево остаётся на пользователе.</p>
+                <div id="tags-content"></div>
+                <pre id="tags-content-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const tree = [
+                { ID: '1', name: 'Stores', expanded: true },
+                { ID: '1_1', parentId: '1', name: 'Super Mart of the West' },
+                { ID: '1_2', parentId: '1', name: 'Electronics Depot' },
+                { ID: '2', name: 'Warehouses', expanded: true },
+                { ID: '2_1', parentId: '2', name: 'North Hub' },
+                { ID: '2_2', parentId: '2', name: 'South Hub' },
+            ];
+
+            // Selection sync guarded against the events it fires itself (as syncTreeViewSelection in T1040029).
+            let syncing = false;
+            const syncTree = (treeView, keys) => {
+                syncing = true;
+                treeView.unselectAll();
+                (keys ?? []).forEach((key) => treeView.selectItem(key));
+                syncing = false;
+            };
+
+            // Before: DropDownBox with a TagBox in fieldTemplate
+            let treeViewBefore;
+            let tagBoxesCreated = 0;
+            const dropDownBox = $('#tags-template').dxDropDownBox({
+                value: ['1_1'],
+                valueExpr: 'ID',
+                displayExpr: 'name',
+                dataSource: tree,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, fieldElement) {
+                    tagBoxesCreated += 1;
+                    $('<div>').dxTagBox({
+                        dataSource: tree,
+                        valueExpr: 'ID',
+                        displayExpr: 'name',
+                        value,
+                        showClearButton: true,
+                        openOnFieldClick: false,
+                        width: '100%',
+                        placeholder: value.length ? '' : 'Select a value...',
+                        onValueChanged(e) {
+                            dropDownBox.option('value', e.value);
+                            syncTree(treeViewBefore, e.value);
+                        },
+                    }).appendTo(fieldElement);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+                contentTemplate(e) {
+                    treeViewBefore = $('<div>').dxTreeView({
+                        dataSource: tree,
+                        dataStructure: 'plain',
+                        keyExpr: 'ID',
+                        parentIdExpr: 'parentId',
+                        displayExpr: 'name',
+                        selectionMode: 'multiple',
+                        showCheckBoxesMode: 'normal',
+                        selectByClick: true,
+                        onContentReady: (args) => syncTree(args.component, e.component.option('value')),
+                        onItemSelectionChanged(args) {
+                            if (!syncing) e.component.option('value', args.component.getSelectedNodeKeys());
+                        },
+                    }).dxTreeView('instance');
+                    return treeViewBefore.$element();
+                },
+            }).dxDropDownBox('instance');
+
+            // After: TagBox with the tree as contentTemplate
+            let treeViewAfter;
+            const tagBox = $('#tags-content').dxTagBox({
+                items: tree,
+                valueExpr: 'ID',
+                displayExpr: 'name',
+                value: ['1_1'],
+                showClearButton: true,
+                showDropDownButton: true,
+                placeholder: 'Select a value...',
+                // ▼▼▼ SPIKE API: TagBox.contentTemplate (PR 7) ▼▼▼
+                contentTemplate({ component }, container) {
+                    treeViewAfter = $('<div>').appendTo(container).dxTreeView({
+                        dataSource: tree,
+                        dataStructure: 'plain',
+                        keyExpr: 'ID',
+                        parentIdExpr: 'parentId',
+                        displayExpr: 'name',
+                        selectionMode: 'multiple',
+                        showCheckBoxesMode: 'normal',
+                        selectByClick: true,
+                        onContentReady: (args) => syncTree(args.component, component.option('value')),
+                        onItemSelectionChanged(args) {
+                            if (!syncing) component.option('value', args.component.getSelectedNodeKeys());
+                        },
+                    }).dxTreeView('instance');
+                },
+                // ▲▲▲ contentTemplate ▲▲▲
+                onValueChanged(e) {
+                    if (treeViewAfter) syncTree(treeViewAfter, e.value);
+                },
+            }).dxTagBox('instance');
+
+            setInterval(() => {
+                $('#tags-template-status').text(`value: ${JSON.stringify(dropDownBox.option('value'))}\nсоздано TagBox: ${tagBoxesCreated}`);
+                $('#tags-content-status').text(`value: ${JSON.stringify(tagBox.option('value'))}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

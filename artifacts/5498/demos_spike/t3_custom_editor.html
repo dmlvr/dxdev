@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 3. Свой редактор вместо input</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 3. Свой редактор вместо input</h1>
+    <p class="lead">S2′ · T1322421 (Štěpán: StringEditor/NumberEditor вместо input). Замены нет ни в одном варианте, кроме сохранения fieldTemplate (решение B6).</p>
+
+    <section>
+        <h2>Число со спином и форматом + список типовых значений</h2>
+        <p class="tickets">T1322421: Vue, fieldTemplate с собственными компонентами-редакторами, acceptCustomValue: true</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: NumberBox в fieldTemplate</h3>
+                <p class="note">В поле настоящий NumberBox: формат, спин-кнопки, только цифры. Список даёт типовые значения.</p>
+                <div id="number-template"></div>
+                <pre id="number-template-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>Стало: пробел</h3>
+                <p class="note">Ближайший вариант — acceptCustomValue: поле принимает любой текст, value становится строкой, нет ни формата, ни спина. Конкуренты здесь тоже ничего не дают.</p>
+                <div id="number-custom"></div>
+                <pre id="number-custom-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Чисто в теории (обсуждение 2026-12-15, не делаем)</b>
+            <ul>
+                <li><b>Путь 1: числовой режим самого SelectBox</b> (условно <code>dataType: 'number'</code> + <code>format</code>), по образцу маски B3a: вынести числовую логику NumberBox (<code>NumberBoxMask</code>) в стратегию ввода TextEditor, спин через <code>buttons</code>. Input остаётся нашим, причины депрекации не возвращаются. Но <b>очень дорого</b>: рефакторинг NumberBox и конфликты (стрелки: спин или список, поиск по числу, что такое custom value), а запрос по сути один (T1322421).</li>
+                <li><b>Путь 2: встроенный управляемый редактор</b> (условно <code>fieldEditor: 'NumberBox'</code>). Шаблон рисуем мы, без пересоздания и E1010, но подключение чужого input (фокус, клавиатура, aria, валидация) остаётся, теперь в нашем коде. По сути это <b>заметание fieldTemplate под ковёр</b>: тот же источник багов, плюс риск расползания до «любого редактора».</li>
+                <li>StringEditor клиента ни один путь не покрывает. Поэтому задача остаётся в решении B6.</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const items = [10, 25, 50, 100];
+
+            const numberTemplate = $('#number-template').dxSelectBox({
+                items,
+                value: 25,
+                acceptCustomValue: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, container) {
+                    $('<div>').dxNumberBox({ value, format: '#0 шт', showSpinButtons: true, min: 0 }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            // ✖ НЕТ API: без fieldTemplate — только вложенный редактор в beforeTemplate или дорогие B6d/B6e (решение B6)
+            const numberCustom = $('#number-custom').dxSelectBox({
+                items,
+                value: 25,
+                acceptCustomValue: true,
+            }).dxSelectBox('instance');
+
+            const describe = (sb) => `value: ${JSON.stringify(sb.option('value'))} (${typeof sb.option('value')})`;
+            setInterval(() => {
+                $('#number-template-status').text(describe(numberTemplate));
+                $('#number-custom-status').text(describe(numberCustom));
+            }, 300);
+        });
+    </script>
+</body>
+</html>

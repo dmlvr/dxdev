@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 6. Свой контент рядом с input, перед кнопками (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 6. Свой контент рядом с input, перед кнопками (main)</h1>
+    <p class="lead">S6 · T1318482, T1327350, T1324405. Клиенты перешли на fieldAddons и упёрлись в раскладку.</p>
+
+    <section>
+        <h2>Иконка цвета слева от стрелки</h2>
+        <p class="tickets">T1327350 (Hendrik), T1318482 (выбор цвета в тулбаре HtmlEditor). Документация: «beforeTemplate, SelectBox input, afterTemplate» — про кнопки ни слова.</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">Строка «текст, иконка» свёрстана в шаблоне, кнопки редактор ставит после неё.</p>
+                <div id="icon-template"></div>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: afterTemplate после стрелки</h3>
+                <ul class="note">
+                    <li class="problem">A1: afterTemplate встаёт после кнопок, а не перед ними (первое поле);</li>
+                    <li class="problem">поддержка советует CSS по внутренним классам: <code>display: contents</code> + <code>order</code> (второе поле). Клиент: «не хотим зависеть от внутренних классов».</li>
+                </ul>
+                <div class="label">как есть</div>
+                <div id="icon-after"></div>
+                <pre id="icon-after-status" class="status"></pre>
+                <div class="label">с CSS из ответа поддержки</div>
+                <div id="icon-after-css" class="support-css-hack"></div>
+                <pre id="icon-after-css-status" class="status"></pre>
+                <div class="label">существующее API: свой элемент в <code>buttons</code> перед <code>'clear'</code> и <code>'dropDown'</code> — без CSS и без A1</div>
+                <p class="note">Порядок кнопок задаётся массивом <code>buttons</code>, а кнопка может иметь свой <code>template</code>. Минусы: это dxButton (у кнопки роль button, фокус и hover приходится гасить опциями), шаблон обновляем руками в <code>onValueChanged</code>.</p>
+                <div id="icon-buttons"></div>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-docs">уже есть · документация</span> Иконку перед стрелкой можно поставить своим элементом в <code>buttons</code> (третье поле); описать в доках и гайде миграции.</li>
+                <li><span class="badge badge-bug">фикс бага</span> A1: afterTemplate рендерится между input и кнопками (PR 3). Если менять дефолт нельзя из-за BC, то <span class="badge badge-new">новое API</span> B2: опция места для аддона.</li>
+            </ul>
+        </div>
+    </section>
+
+    <section>
+        <h2>Подпись перед значением</h2>
+        <p class="tickets">T1318482 («Background:»), T925203, T1327350: аддоны сжимаются, текст переносится; клиенты дописывают flex: 0 0 auto !important</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">Подпись и TextBox в своей вёрстке.</p>
+                <div id="caption-template"></div>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: подпись сжимается</h3>
+                <ul class="note">
+                    <li class="problem">A2: у обёрток аддонов flex-grow: 1 и flex-shrink: 1, поэтому подпись получает остаток ширины и переносится.</li>
+                </ul>
+                <div id="caption-before"></div>
+                <pre id="caption-before-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-bug">фикс бага</span> A2: <code>flex: 0 0 auto</code> у обёрток аддонов (PR 2).</li>
+            </ul>
+        </div>
+    </section>
+
+    <style>
+        /* CSS from the support answer in T1327350 / T1318482, scoped to one editor */
+        .support-css-hack .dx-texteditor-container { display: contents; }
+        .support-css-hack .dx-texteditor-input-container { order: 1; }
+        .support-css-hack .dx-dropdowneditor-field-after-template-wrapper { order: 2; margin-right: 2px; }
+        .support-css-hack .dx-texteditor-buttons-container { order: 3; }
+        .support-css-hack .dx-dropdowneditor-field-before-template-wrapper,
+        .support-css-hack .dx-dropdowneditor-field-after-template-wrapper { flex: 0 0 auto !important; }
+    </style>
+
+    <script>
+        $(() => {
+            const colors = [
+                { id: 1, name: 'Yellow', hex: '#facc15' },
+                { id: 2, name: 'Green', hex: '#22c55e' },
+                { id: 3, name: 'Red', hex: '#ef4444' },
+            ];
+            const swatch = (hex) => $('<span class="swatch">').css('background', hex);
+
+            $('#icon-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>')
+                        .css({ display: 'flex', alignItems: 'center' })
+                        .append($('<div>').css('flex', 1).dxTextBox({ value: item?.name, readOnly: true }), swatch(item?.hex ?? 'transparent'))
+                        .appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            const iconAfter = $('#icon-after').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                showClearButton: true,
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    afterTemplate: (item, container) => { $(container).append(swatch(item?.hex ?? 'transparent')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const iconAfterCss = $('#icon-after-css').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                showClearButton: true,
+                // ▼▼▼ fieldAddons (+ CSS hack в <style> выше) ▼▼▼
+                fieldAddons: {
+                    afterTemplate: (item, container) => { $(container).append(swatch(item?.hex ?? 'transparent')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const swatchButton = (id) => ({
+                name: 'swatch',
+                location: 'after',
+                options: {
+                    stylingMode: 'text',
+                    focusStateEnabled: false,
+                    hoverStateEnabled: false,
+                    activeStateEnabled: false,
+                    tabIndex: -1,
+                    template: (data, container) => { $(container).append(swatch(colors.find((c) => c.id === id)?.hex ?? 'transparent')); },
+                },
+            });
+            $('#icon-buttons').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                showClearButton: true,
+                // ▼▼▼ существующее API: buttons (свой элемент перед clear и dropDown) ▼▼▼
+                buttons: [swatchButton(1), 'clear', 'dropDown'],
+                onValueChanged: (e) => e.component.option('buttons', [swatchButton(e.value), 'clear', 'dropDown']),
+                // ▲▲▲ существующее API ▲▲▲
+            });
+
+            $('#caption-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                width: 300,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>')
+                        .css({ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: '8px' })
+                        .append(
+                            $('<span>').css({ whiteSpace: 'nowrap', color: '#888' }).text('Background color:'),
+                            $('<div>').css('flex', 1).dxTextBox({ value: item?.name, readOnly: true }),
+                        )
+                        .appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            const captionBefore = $('#caption-before').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                width: 300,
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: () => $('<span>').css({ color: '#888', paddingLeft: '8px' }).text('Background color:'),
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const domOrder = (selectBox) => selectBox.$element()
+                .find('.dx-dropdowneditor-field-before-template-wrapper, .dx-texteditor-input-container, .dx-dropdowneditor-field-after-template-wrapper, .dx-texteditor-buttons-container')
+                .map((_, node) => node.className.match(/(before-template|input-container|after-template|buttons-container)/)[1])
+                .get()
+                .join(' → ');
+            const visualOrder = (selectBox) => selectBox.$element()
+                .find('.dx-texteditor-input-container, .dx-dropdowneditor-field-after-template-wrapper, .dx-texteditor-buttons-container')
+                .get()
+                .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+                .map((node) => node.className.match(/(input-container|after-template|buttons-container)/)[1])
+                .join(' → ');
+
+            setInterval(() => {
+                $('#icon-after-status').text(`порядок в DOM: ${domOrder(iconAfter)}`);
+                $('#icon-after-css-status').text(`порядок на экране: ${visualOrder(iconAfterCss)}`);
+                const addon = captionBefore.$element().find('.dx-dropdowneditor-field-before-template-wrapper').get(0).getBoundingClientRect();
+                $('#caption-before-status').text(`ширина аддона: ${Math.round(addon.width)}px, высота: ${Math.round(addon.height)}px`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

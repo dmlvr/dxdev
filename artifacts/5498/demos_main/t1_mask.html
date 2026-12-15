@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 1. Маска на поле SelectBox (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 1. Маска на поле SelectBox (main)</h1>
+    <p class="lead">S1 · T1318041. fieldAddons input не трогает, поэтому замены нет. Поддержка отвечает «альтернативы нет, игнорируйте warning». Ввод с маской проверяйте в обычном браузере: в панели браузера Claude у страницы нет фокуса окна.</p>
+
+    <section>
+        <h2>Ввод значения по маске 00-00 с подсказками из списка</h2>
+        <p class="tickets">T1318041 (Angular, dx-text-box с mask внутри dx-select-box)</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">Input принадлежит TextBox пользователя, поэтому маска видна сразу и работает при вводе.</p>
+                <div id="mask-template"></div>
+                <pre id="mask-template-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: не помогает · mask на SelectBox: неофициально и с багами</h3>
+                <p class="note">Аддоны рисуют рядом с input, маску на него не повесить. Остаётся <code>mask</code>, унаследованный от TextBox:</p>
+                <ul class="note">
+                    <li class="problem">маска не работает вообще: ни до фокуса, ни в фокусе, ни при вводе. <code>SelectBox._renderValue</code> переопределён без <code>super</code>, поэтому <code>TextEditorMask._renderValue</code> (вывод текста маски в input) не вызывается: маска считает символы, а в input остаётся старый текст. С <code>showMaskMode: 'onFocus'</code> заглушка <code>__-__</code> появляется в фокусе (другой путь, <code>_renderDisplayText</code>), но ввод так же не отображается;</li>
+                    <li class="problem">без поиска и acceptCustomValue input только для чтения, маска бессмысленна;</li>
+                    <li class="problem">A5: с acceptCustomValue фокус и уход из поля записывают в value <code>"__-__"</code> (кликните во второе поле и уйдите).</li>
+                </ul>
+                <div class="label">mask</div>
+                <div id="mask-list"></div>
+                <div class="label">mask + acceptCustomValue</div>
+                <div id="mask-custom"></div>
+                <pre id="mask-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-bug">фикс багов</span><span class="badge badge-docs">документация</span> B3a: сделать <code>mask</code> на SelectBox официальным. Починить A5 и показ маски, описать поддерживаемые режимы в <code>.d.ts</code> и доках.</li>
+                <li><span class="badge badge-keep">в стеке нет</span> Пока закрывается только оставшимся fieldTemplate.</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const items = ['12-34', '56-78'];
+
+            const maskTemplate = $('#mask-template').dxSelectBox({
+                items,
+                acceptCustomValue: true,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, container) {
+                    $('<div>').dxTextBox({ value, mask: '00-00' }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            const maskList = $('#mask-list').dxSelectBox({
+                items,
+                showClearButton: true,
+                // ▼▼▼ mask, унаследованный от TextBox (в доках SelectBox его нет) ▼▼▼
+                mask: '00-00',
+                // ▲▲▲ mask ▲▲▲
+            }).dxSelectBox('instance');
+
+            const maskCustom = $('#mask-custom').dxSelectBox({
+                items,
+                showClearButton: true,
+                acceptCustomValue: true,
+                // ▼▼▼ mask, унаследованный от TextBox (в доках SelectBox его нет) ▼▼▼
+                mask: '00-00',
+                // ▲▲▲ mask ▲▲▲
+            }).dxSelectBox('instance');
+
+            const describe = (sb) => `value: ${JSON.stringify(sb.option('value'))}, text: ${JSON.stringify(sb.option('text'))}, input: ${JSON.stringify(sb.$element().find('.dx-texteditor-input').val())}`;
+            setInterval(() => {
+                $('#mask-template-status').text(describe(maskTemplate));
+                $('#mask-status').text(`1) ${describe(maskList)}\n2) ${describe(maskCustom)}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

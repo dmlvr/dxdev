@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 7. «N selected» вместо списка значений (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 7. «N selected» вместо списка значений (main)</h1>
+    <p class="lead">S7 · T925203. DropDownBox с сотнями выбранных ключей и таблицей в выпадашке (TagBox не подходит). Цель: показать счётчик и не грузить выбранные элементы.</p>
+
+    <section>
+        <h2>50 выбранных ключей, в поле только счётчик</h2>
+        <p class="tickets">T925203: «Loading new page takes over minute when there are over thousand checked items»</p>
+        <p class="note">В каждой выпадашке настоящая таблица: отмечайте строки, снимайте отметки, очищайте крестиком. Счётчик в поле и счётчик <code>byKey</code> под полем обновляются после каждого изменения.</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает частично</h3>
+                <ul class="note">
+                    <li class="problem">счётчик рисуется, но DropDownBox всё равно грузит каждый элемент через byKey;</li>
+                    <li class="problem">клиент: при пересоздании редактора текст «N selected» из TextBox шаблона утекает в value (баг самого fieldTemplate).</li>
+                </ul>
+                <div id="summary-template"></div>
+                <pre id="summary-template-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>Что предлагала поддержка</h3>
+                <ul class="note">
+                    <li class="problem">displayValueFormatter (первое поле): счётчик есть, но byKey по-прежнему на каждый ключ. Клиент: «предложенное решение не работает»;</li>
+                    <li class="problem">fieldAddons.beforeTemplate (второе поле): текст input гасим через displayValueFormatter (через <code>displayExpr: () =&gt; ''</code> в поле было бы <code>", , , ,"</code>); аддон сжат и переносится (A2), крестик скрыт, потому что редактор «пустой» по тексту (A3); загрузка та же.</li>
+                </ul>
+                <div class="label">displayValueFormatter</div>
+                <div id="summary-formatter"></div>
+                <pre id="summary-formatter-status" class="status"></pre>
+                <div class="label">fieldAddons.beforeTemplate + displayValueFormatter: () => ''</div>
+                <div id="summary-addons"></div>
+                <pre id="summary-addons-status" class="status"></pre>
+                <div class="label">существующее API: без dataSource у DropDownBox + displayValueFormatter по value</div>
+                <p class="note"><code>dataSource</code> DropDownBox нужен только для текста поля (элементы грузятся через byKey ради displayExpr). Если его не задавать, грузить нечего: счётчик считаем по <code>value</code>. Текст остаётся в input (скринридер читает «50 selected»), крестик и placeholder работают. Таблица в выпадашке берёт данные из своего dataSource.</p>
+                <div id="summary-no-data-source"></div>
+                <pre id="summary-no-data-source-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-docs">уже есть · документация</span> Обходной путь: DropDownBox без dataSource + displayValueFormatter по value (последнее поле): 0 загрузок, текст для скринридера, крестик. Ломает привычный паттерн с dataSource у DropDownBox.</li>
+                <li><span class="badge badge-bug">фикс багов</span> A2 (аддон не сжимается, PR 2) и A3 (пустота по value, PR 4) чинят вариант с beforeTemplate, но не загрузку.</li>
+                <li><span class="badge badge-bug">фикс бага</span> B4 для обычного паттерна с dataSource: загрузка ожидаема (форматтер получает тексты элементов), но каждое изменение value грузит все ключи заново, по одному byKey. B4a: кэш загруженных элементов (и загрузка недостающих одним запросом).</li>
+                <li><span class="badge badge-new">новое API</span> B4b: явная опция «не грузить элементы для текста» (условно <code>displayValueSource: 'value'</code>): форматтер получает ключи, dataSource остаётся для таблицы.</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const items = Array.from({ length: 200 }, (_, i) => ({ id: i, name: `Item ${i}` }));
+            const selected = Array.from({ length: 50 }, (_, i) => i);
+            const calls = { template: 0, formatter: 0, addons: 0 };
+            const createStore = (name) => new DevExpress.data.CustomStore({
+                key: 'id',
+                load: () => items,
+                byKey: (key) => { calls[name] += 1; return items[key]; },
+            });
+
+            // The table in the drop-down: its own data, rows selected by checkboxes, kept in sync with the editor value.
+            const grids = new Map();
+            const gridContent = (e) => {
+                const grid = $('<div>').dxDataGrid({
+                    dataSource: items,
+                    keyExpr: 'id',
+                    columns: [{ dataField: 'id', width: 60 }, 'name'],
+                    selection: { mode: 'multiple', showCheckBoxesMode: 'always' },
+                    selectedRowKeys: e.component.option('value') ?? [],
+                    paging: { pageSize: 10 },
+                    height: 320,
+                    onSelectionChanged: (args) => e.component.option('value', args.selectedRowKeys),
+                }).dxDataGrid('instance');
+                grids.set(e.component, grid);
+                return grid.$element();
+            };
+            const syncGrid = (e) => {
+                const grid = grids.get(e.component);
+                const keys = e.value ?? [];
+                if (grid && JSON.stringify(grid.getSelectedRowKeys()) !== JSON.stringify(keys)) grid.selectRows(keys, false);
+            };
+
+            $('#summary-template').dxDropDownBox({
+                dataSource: createStore('template'),
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: selected,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, container) {
+                    $('<div>').dxTextBox({ value: `${value.length} selected`, readOnly: true }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+                contentTemplate: gridContent,
+                onValueChanged: syncGrid,
+                dropDownOptions: { width: 420 },
+            });
+
+            $('#summary-formatter').dxDropDownBox({
+                dataSource: createStore('formatter'),
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: selected,
+                showClearButton: true,
+                // ▼▼▼ существующее API: displayValueFormatter ▼▼▼
+                displayValueFormatter: (displayValue) => `${displayValue?.length ?? 0} selected`,
+                // ▲▲▲ существующее API ▲▲▲
+                contentTemplate: gridContent,
+                onValueChanged: syncGrid,
+                dropDownOptions: { width: 420 },
+            });
+
+            const summaryAddons = $('#summary-addons').dxDropDownBox({
+                dataSource: createStore('addons'),
+                valueExpr: 'id',
+                displayExpr: 'name',
+                displayValueFormatter: () => '', // hides the text; displayExpr: () => '' would show ", , , ," for a multi-value
+                value: selected,
+                showClearButton: true,
+                width: 220,
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (value) => $('<span>').css('padding-left', '8px').text(`${value?.length ?? 0} selected`),
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+                contentTemplate: gridContent,
+                onValueChanged: syncGrid,
+                dropDownOptions: { width: 420 },
+            }).dxDropDownBox('instance');
+
+            let summaryNoDataSource; // used inside displayValueFormatter, which runs during construction
+            summaryNoDataSource = $('#summary-no-data-source').dxDropDownBox({
+                value: selected,
+                showClearButton: true,
+                placeholder: 'Select...',
+                // ▼▼▼ существующее API: без dataSource, displayValueFormatter по value ▼▼▼
+                displayValueFormatter: () => {
+                    const value = summaryNoDataSource ? summaryNoDataSource.option('value') : selected;
+                    return value?.length ? `${value.length} selected` : '';
+                },
+                // ▲▲▲ существующее API ▲▲▲
+                contentTemplate: gridContent, // the grid has its own dataSource
+                onValueChanged: syncGrid,
+                dropDownOptions: { width: 420 },
+            }).dxDropDownBox('instance');
+
+            setInterval(() => {
+                $('#summary-template-status').text(`byKey вызовов: ${calls.template}`);
+                $('#summary-formatter-status').text(`byKey вызовов: ${calls.formatter}`);
+                $('#summary-no-data-source-status').text(`byKey вызовов: 0 (dataSource нет)\ndx-texteditor-empty: ${summaryNoDataSource.$element().hasClass('dx-texteditor-empty')}`);
+                const addon = summaryAddons.$element().find('.dx-dropdowneditor-field-before-template-wrapper').get(0).getBoundingClientRect();
+                $('#summary-addons-status').text(`byKey вызовов: ${calls.addons}\nширина аддона: ${Math.round(addon.width)}px, высота: ${Math.round(addon.height)}px\ndx-texteditor-empty: ${summaryAddons.$element().hasClass('dx-texteditor-empty')}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

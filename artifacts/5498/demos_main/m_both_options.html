@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Миграция: обёртка с fieldTemplate и fieldAddons (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Миграция: обёртка с fieldTemplate и fieldAddons (main)</h1>
+    <p class="lead">S8 · T1327350. Компания делает свою обёртку над SelectBox и пробрасывает обе опции: часть экранов уже на fieldAddons, часть ещё на fieldTemplate.</p>
+
+    <section>
+        <h2>Обёртка передаёт обе опции, одна из них «пустая»</h2>
+        <p class="tickets">T1327350: «даже если beforeTemplate и afterTemplate undefined, fieldTemplate не работает». TS-ошибка на fieldAddons = null (T1327930) исправлена в 26.1.2.</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldAddons: null + fieldTemplate</h3>
+                <p class="note">Работает: null выключает аддоны, рисуется fieldTemplate.</p>
+                <div id="addons-null"></div>
+                <pre id="addons-null-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: { undefined } + fieldTemplate</h3>
+                <ul class="note">
+                    <li class="problem">A4: любой объект fieldAddons выключает fieldTemplate, но не до конца. Кнопки уезжают из контейнера, placeholder пропадает, создаётся пустая обёртка шаблона;</li>
+                    <li class="problem">предупреждение W0001 при этом всё равно пишется.</li>
+                </ul>
+                <div id="addons-object"></div>
+                <pre id="addons-object-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-bug">фикс бага</span> A4: одно правило «режим fieldTemplate» во всех проверках DropDownEditor (PR 1). Объект fieldAddons выигрывает целиком, редактор обычный.</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const colors = [
+                { id: 1, name: 'Yellow' },
+                { id: 2, name: 'Green' },
+                { id: 3, name: 'Red' },
+            ];
+
+            const addonsNull = $('#addons-null').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                placeholder: 'Выберите цвет',
+                // ▼▼▼ fieldAddons + fieldTemplate (deprecated) ▼▼▼
+                fieldAddons: null,
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item?.name, placeholder: 'Выберите цвет' }).appendTo(container);
+                },
+                // ▲▲▲ fieldAddons + fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            const addonsObject = $('#addons-object').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                placeholder: 'Выберите цвет',
+                // ▼▼▼ fieldAddons + fieldTemplate (deprecated) ▼▼▼
+                fieldAddons: { beforeTemplate: undefined, afterTemplate: undefined },
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item?.name }).appendTo(container);
+                },
+                // ▲▲▲ fieldAddons + fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            const describe = (selectBox) => {
+                const $element = selectBox.$element();
+                return [
+                    `placeholder: ${$element.find('.dx-placeholder').length > 0}`,
+                    `кнопки внутри .dx-texteditor-container: ${$element.find('.dx-texteditor-buttons-container').parent().hasClass('dx-texteditor-container')}`,
+                    `обёртка fieldTemplate: ${$element.find('.dx-dropdowneditor-field-template-wrapper').length > 0}`,
+                ].join('\n');
+            };
+
+            setInterval(() => {
+                $('#addons-null-status').text(describe(addonsNull));
+                $('#addons-object-status').text(describe(addonsObject));
+            }, 300);
+        });
+    </script>
+</body>
+</html>

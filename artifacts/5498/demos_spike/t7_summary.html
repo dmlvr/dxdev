@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 7. «N selected» вместо списка значений</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 7. «N selected» вместо списка значений</h1>
+    <p class="lead">S7 · T925203. DropDownBox с тысячами выбранных ключей грузил каждый элемент через byKey, чтобы построить текст. Новое: valueTemplate для DropDownBox без загрузки (PR 6, B4).</p>
+
+    <section>
+        <h2>50 выбранных ключей, в поле только счётчик</h2>
+        <p class="tickets">T925203: «Loading new page takes over minute when there are over thousand checked items»</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: fieldTemplate со счётчиком</h3>
+                <p class="note">Счётчик рисуется, но DropDownBox всё равно грузит каждый выбранный элемент через byKey для своего текста.</p>
+                <div id="summary-template"></div>
+                <pre id="summary-template-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>Стало: DropDownBox.valueTemplate</h3>
+                <p class="note">Шаблон получает value. Элементы не грузятся (0 запросов), крестик виден, т.к. пустота считается по value. <b>Баг спайка:</b> в input оказывается <code>[object Object]</code>, это и прочитает скринридер. Причина: DropDownBox вызывает <code>TextEditorBase._renderInputValue(value)</code> с объектом <code>{ renderOnly, value }</code>; на main это прячет заданный displayValue, а с valueTemplate он не задаётся.</p>
+                <div id="summary-value-template"></div>
+                <pre id="summary-value-template-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const items = Array.from({ length: 200 }, (_, i) => ({ id: i, name: `Item ${i}` }));
+            const selected = Array.from({ length: 50 }, (_, i) => i);
+
+            let byKeyCallsBefore = 0;
+            const storeBefore = new DevExpress.data.CustomStore({
+                key: 'id',
+                load: () => items,
+                byKey: (key) => { byKeyCallsBefore += 1; return items[key]; },
+            });
+
+            let byKeyCallsAfter = 0;
+            const storeAfter = new DevExpress.data.CustomStore({
+                key: 'id',
+                load: () => items,
+                byKey: (key) => { byKeyCallsAfter += 1; return items[key]; },
+            });
+
+            const summaryTemplate = $('#summary-template').dxDropDownBox({
+                dataSource: storeBefore,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: selected,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, container) {
+                    $('<div>').dxTextBox({ value: `${value.length} selected`, readOnly: true }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+                contentTemplate: () => $('<div>').text('…список или грид…'),
+            }).dxDropDownBox('instance');
+
+            const summaryValueTemplate = $('#summary-value-template').dxDropDownBox({
+                dataSource: storeAfter,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: selected,
+                showClearButton: true,
+                // ▼▼▼ SPIKE API: valueTemplate (PR 5–6) ▼▼▼
+                valueTemplate: (value) => `${value.length} selected`,
+                // ▲▲▲ valueTemplate ▲▲▲
+                contentTemplate: () => $('<div>').text('…список или грид…'),
+            }).dxDropDownBox('instance');
+
+            setInterval(() => {
+                $('#summary-template-status').text(`byKey вызовов: ${byKeyCallsBefore}\nvalue.length: ${summaryTemplate.option('value').length}`);
+                const input = summaryValueTemplate.$element().find('input.dx-texteditor-input').val();
+                $('#summary-value-template-status').text(`byKey вызовов: ${byKeyCallsAfter}\nvalue.length: ${(summaryValueTemplate.option('value') ?? []).length}\ntext в input (для скринридера): "${input}"`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

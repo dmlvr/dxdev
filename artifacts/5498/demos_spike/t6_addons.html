@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 6. Свой контент рядом с input, перед кнопками</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Задача 6. Свой контент рядом с input, перед кнопками</h1>
+    <p class="lead">S6 · T1318482, T1327350, T1324405. Новое: afterTemplate перед кнопками (PR 3, A1), аддоны не сжимаются (PR 2, A2).</p>
+
+    <section>
+        <h2>Текст + иконка цвета слева от стрелки</h2>
+        <p class="tickets">T1327350 (Hendrik), T1318482 (выбор цвета в тулбаре HtmlEditor)</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: fieldTemplate (TextBox + иконка в одной строке)</h3>
+                <p class="note">Пользователь сам верстал строку «текст, иконка», а кнопки редактор ставил после неё.</p>
+                <div id="icon-template"></div>
+            </div>
+            <div class="after">
+                <h3>Стало: fieldAddons.afterTemplate</h3>
+                <p class="note">afterTemplate теперь между input и кнопками, как у всех конкурентов. На main он вставал после стрелки, и поддержка советовала CSS с display: contents и order.</p>
+                <div id="icon-after-template"></div>
+                <pre id="icon-after-template-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>Аддон с текстом не сжимается</h2>
+        <p class="tickets">T925203, T1327350: аддоны с flex-grow: 1 сжимались до ~55px, текст переносился</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Было: fieldTemplate (подпись + TextBox)</h3>
+                <p class="note">Подпись и TextBox в своей вёрстке.</p>
+                <div id="caption-template"></div>
+            </div>
+            <div class="after">
+                <h3>Стало: beforeTemplate, ширина по содержимому</h3>
+                <p class="note">Аддон получил flex: 0 0 auto: занимает ширину своего текста, input берёт остальное.</p>
+                <div id="caption-before-template"></div>
+                <pre id="caption-before-template-status" class="status"></pre>
+                <div class="label">переполнение: длинный текст в аддоне (тот же редактор шириной 300px)</div>
+                <p class="problem note">С flex: 0 0 auto аддон не сжимается: забирает всю ширину и выходит за рамку редактора, input сжимается почти до нуля (цифры ниже). Решение отложено (см. api_options.md → «A2 refinement»).</p>
+                <div id="caption-overflow"></div>
+                <pre id="caption-overflow-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const colors = [
+                { id: 1, name: 'Yellow', hex: '#facc15' },
+                { id: 2, name: 'Green', hex: '#22c55e' },
+                { id: 3, name: 'Red', hex: '#ef4444' },
+            ];
+            const swatch = (hex) => $('<span class="swatch">').css('background', hex);
+
+            // Icon left of the drop-down arrow
+            $('#icon-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                showClearButton: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>')
+                        .css({ display: 'flex', alignItems: 'center' })
+                        .append($('<div>').css('flex', 1).dxTextBox({ value: item?.name, readOnly: true }), swatch(item?.hex ?? 'transparent'))
+                        .appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            const iconAfter = $('#icon-after-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                showClearButton: true,
+                // ▼▼▼ fieldAddons — afterTemplate перед кнопками (SPIKE: PR 3, A1) ▼▼▼
+                fieldAddons: {
+                    afterTemplate: (item, container) => { $(container).append(swatch(item?.hex ?? 'transparent')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            // Addon keeps its width
+            $('#caption-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                width: 300,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>')
+                        .css({ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: '8px' })
+                        .append(
+                            $('<span>').css({ whiteSpace: 'nowrap', color: '#888' }).text('Background color:'),
+                            $('<div>').css('flex', 1).dxTextBox({ value: item?.name, readOnly: true }),
+                        )
+                        .appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            const captionBefore = $('#caption-before-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                width: 300,
+                // ▼▼▼ fieldAddons — аддон не сжимается (SPIKE: PR 2, A2) ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: () => $('<span>').css({ color: '#888', paddingLeft: '8px' }).text('Background color:'),
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const captionOverflow = $('#caption-overflow').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                width: 300,
+                // ▼▼▼ fieldAddons — аддон не сжимается (SPIKE: PR 2, A2), длинный текст ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: () => $('<span>').css({ color: '#888', paddingLeft: '8px', whiteSpace: 'nowrap' }).text('Background color of the selected paragraph in the document:'),
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+
+            const domOrder = (selectBox) => selectBox.$element()
+                .find('.dx-dropdowneditor-field-before-template-wrapper, .dx-texteditor-input-container, .dx-dropdowneditor-field-after-template-wrapper, .dx-texteditor-buttons-container')
+                .map((_, node) => node.className.match(/(before-template|input-container|after-template|buttons-container)/)[1])
+                .get()
+                .join(' → ');
+
+            setInterval(() => {
+                $('#icon-after-template-status').text(`порядок в DOM: ${domOrder(iconAfter)}`);
+                const addon = captionBefore.$element().find('.dx-dropdowneditor-field-before-template-wrapper').get(0).getBoundingClientRect();
+                $('#caption-before-template-status').text(`ширина аддона: ${Math.round(addon.width)}px, высота: ${Math.round(addon.height)}px`);
+                const overflowEl = captionOverflow.$element();
+                const overflowAddon = overflowEl.find('.dx-dropdowneditor-field-before-template-wrapper').get(0).getBoundingClientRect();
+                const overflowInput = overflowEl.find('.dx-texteditor-input-container').get(0).getBoundingClientRect();
+                $('#caption-overflow-status').text(`редактор: 300px, аддон: ${Math.round(overflowAddon.width)}px, input: ${Math.round(overflowInput.width)}px`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

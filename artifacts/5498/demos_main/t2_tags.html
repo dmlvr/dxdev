@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Задача 2. Теги в поле + дерево в выпадашке (main)</title>
+    <link rel="stylesheet" type="text/css" href="../builds/main/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/main/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/main/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← main: все демки</a> · <a href="../demos_spike/index.html">после спайка →</a></div>
+    <h1>Задача 2. Теги в поле + дерево в выпадашке (main)</h1>
+    <p class="lead">S2 · T1040029, T1318409, T1337078, T1323612. Поддержка: «альтернативы, позволяющей отрисовать поле вручную (TagBox), нет». T1337078 помечен как MISSING FEATURE, 11 запросов.</p>
+
+    <section>
+        <h2>Выбор узлов дерева, выбранное показывается тегами</h2>
+        <p class="tickets">Пример T1040029: DropDownBox.contentTemplate = TreeView, DropDownBox.fieldTemplate = TagBox</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate: работает</h3>
+                <p class="note">В поле целый TagBox: теги удаляются крестиком, value синхронизируется руками. TagBox пересоздаётся при каждом изменении value.</p>
+                <div id="tags-template"></div>
+                <pre id="tags-template-status" class="status"></pre>
+            </div>
+            <div class="gap">
+                <h3>fieldAddons: настоящий TagBox в beforeTemplate</h3>
+                <p class="note">Тот же TagBox, что слева, только в <code>beforeTemplate</code>. Работает: теги удаляются, value синхронизируется, клик по тегам открывает дерево. Но это тот же «редактор внутри редактора», что и <code>fieldTemplate</code>, только без контракта E1010:</p>
+                <ul class="note">
+                    <li class="problem">TagBox пересоздаётся при каждом изменении value: <code>beforeTemplate</code> вызывается заново (счётчик ниже);</li>
+                    <li class="problem">два input и два combobox: свой пустой input DropDownBox остаётся, занимает место и второй Tab-стоп; текст в нём гасим через <code>displayValueFormatter</code>;</li>
+                    <li class="problem">теги занимают только ширину аддона и переносятся, а не всё поле (A2);</li>
+                    <li class="problem">DropDownBox считается «пустым»: его крестик скрыт (A3), очищать приходится крестиком TagBox.</li>
+                </ul>
+                <div id="tags-addons"></div>
+                <pre id="tags-addons-status" class="status"></pre>
+            </div>
+        </div>
+        <div class="fix">
+            <b>Как фиксим</b>
+            <ul>
+                <li><span class="badge badge-docs">уже есть · документация</span> Временный ответ поддержке: TagBox в <code>beforeTemplate</code>, как в этой демке. Проблемы выше остаются.</li>
+                <li><span class="badge badge-new">новое API</span> B5b: <code>TagBox.contentTemplate</code> (PR 7). Берём TagBox, у которого уже есть теги, и подменяем ему содержимое выпадашки. Альтернативы: режим тегов в DropDownBox (B5a) или отдельный виджет (B5c).</li>
+            </ul>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const tree = [
+                { ID: '1', name: 'Stores', expanded: true },
+                { ID: '1_1', parentId: '1', name: 'Super Mart of the West' },
+                { ID: '1_2', parentId: '1', name: 'Electronics Depot' },
+                { ID: '2', name: 'Warehouses', expanded: true },
+                { ID: '2_1', parentId: '2', name: 'North Hub' },
+                { ID: '2_2', parentId: '2', name: 'South Hub' },
+            ];
+
+            let syncing = false;
+            const syncTree = (treeView, keys) => {
+                syncing = true;
+                treeView.unselectAll();
+                (keys ?? []).forEach((key) => treeView.selectItem(key));
+                syncing = false;
+            };
+            const treeContent = (e, onCreated) => {
+                const treeView = $('<div>').dxTreeView({
+                    dataSource: tree,
+                    dataStructure: 'plain',
+                    keyExpr: 'ID',
+                    parentIdExpr: 'parentId',
+                    displayExpr: 'name',
+                    selectionMode: 'multiple',
+                    showCheckBoxesMode: 'normal',
+                    selectByClick: true,
+                    onContentReady: (args) => syncTree(args.component, e.component.option('value')),
+                    onItemSelectionChanged(args) {
+                        if (!syncing) e.component.option('value', args.component.getSelectedNodeKeys());
+                    },
+                }).dxTreeView('instance');
+                onCreated(treeView);
+                return treeView.$element();
+            };
+
+            let treeViewTemplate;
+            let tagBoxesCreated = 0;
+            const dropDownBoxTemplate = $('#tags-template').dxDropDownBox({
+                value: ['1_1'],
+                valueExpr: 'ID',
+                displayExpr: 'name',
+                dataSource: tree,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(value, fieldElement) {
+                    tagBoxesCreated += 1;
+                    $('<div>').dxTagBox({
+                        dataSource: tree,
+                        valueExpr: 'ID',
+                        displayExpr: 'name',
+                        value,
+                        showClearButton: true,
+                        openOnFieldClick: false,
+                        width: '100%',
+                        placeholder: value.length ? '' : 'Select a value...',
+                        onValueChanged(e) {
+                            dropDownBoxTemplate.option('value', e.value);
+                            syncTree(treeViewTemplate, e.value);
+                        },
+                    }).appendTo(fieldElement);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+                contentTemplate: (e) => treeContent(e, (treeView) => { treeViewTemplate = treeView; }),
+            }).dxDropDownBox('instance');
+
+            let treeViewAddons;
+            let addonTagBoxesCreated = 0;
+            const dropDownBoxAddons = $('#tags-addons').dxDropDownBox({
+                value: ['1_1', '2_1'],
+                valueExpr: 'ID',
+                displayExpr: 'name',
+                dataSource: tree,
+                displayValueFormatter: () => '', // hides the editor's own text; displayExpr: () => '' would show ", " for two values
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate(value, container) {
+                        addonTagBoxesCreated += 1;
+                        $('<div>').dxTagBox({
+                            dataSource: tree,
+                            valueExpr: 'ID',
+                            displayExpr: 'name',
+                            value,
+                            showClearButton: true,
+                            openOnFieldClick: false,
+                            onValueChanged(e) {
+                                dropDownBoxAddons.option('value', e.value);
+                                syncTree(treeViewAddons, e.value);
+                            },
+                        }).appendTo(container);
+                    },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+                contentTemplate: (e) => treeContent(e, (treeView) => { treeViewAddons = treeView; }),
+            }).dxDropDownBox('instance');
+
+            setInterval(() => {
+                $('#tags-template-status').text(`value: ${JSON.stringify(dropDownBoxTemplate.option('value'))}\nсоздано TagBox: ${tagBoxesCreated}`);
+                $('#tags-addons-status').text(`value: ${JSON.stringify(dropDownBoxAddons.option('value'))}\nсоздано TagBox: ${addonTagBoxesCreated}\ndx-texteditor-empty: ${dropDownBoxAddons.$element().hasClass('dx-texteditor-empty')}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

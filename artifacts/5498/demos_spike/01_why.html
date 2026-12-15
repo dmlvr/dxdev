@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Шаг 1. Почему fieldTemplate плох</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Шаг 1. Почему fieldTemplate плох</h1>
+    <p class="lead">Слева fieldTemplate: input рисует пользователь, а редактор потом его подключает. Справа fieldAddons: input принадлежит редактору, пользователь рисует только вокруг него.</p>
+
+    <section>
+        <h2>1. Каждое изменение value пересоздаёт поле целиком</h2>
+        <p class="tickets">drop_down_editor.ts → _renderTemplatedField: remove() контейнера, новая обёртка, render шаблона, _integrateInput()</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate</h3>
+                <p class="note">Жмите «следующий цвет». Шаблон вызывается заново, и каждый раз в поле <b>новый</b> &lt;input&gt;: редактор снова вешает на него фокус, клавиатуру, aria, валидацию.</p>
+                <div id="rerender-template"></div>
+                <div id="rerender-template-button"></div>
+                <pre id="rerender-template-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>fieldAddons</h3>
+                <p class="note">Тот же сценарий. Шаблон перерисовывает только свой кусок, &lt;input&gt; один и тот же с момента создания.</p>
+                <div id="rerender-addons"></div>
+                <div id="rerender-addons-button"></div>
+                <pre id="rerender-addons-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>2. Шаблон обязан содержать TextBox (контракт E1010)</h2>
+        <p class="tickets">E1010 бросается из onRendered, если в разметке шаблона нет .dx-texteditor-input</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate</h3>
+                <p class="note">Пользователю нужен только текст в поле. <b>Без TextBox</b> конструктор бросает E1010 (см. консоль): разметка есть, обработчики не навешаны, поле не открывается. <b>С невидимым TextBox</b> работает: это обходной путь из официального примера T1040029.</p>
+                <div class="label">без TextBox</div>
+                <div id="no-textbox"></div>
+                <div class="label">с невидимым TextBox</div>
+                <div id="hidden-textbox"></div>
+            </div>
+            <div class="after">
+                <h3>fieldAddons</h3>
+                <p class="note">Input всегда редакторский, поэтому шаблон может быть любым. Обратное ограничение: заменить сам input нельзя, отсюда и тикеты.</p>
+                <div id="any-markup"></div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h2>3. Обновление value, пока поле в фокусе</h2>
+        <p class="tickets">Классы багов: T1259996 (фокус в Firefox), T1230635/T1230971 (потерянные aria), T1283948 (React 18, параллельные рендеры)</p>
+        <div class="cols">
+            <div class="before">
+                <h3>fieldTemplate + searchEnabled</h3>
+                <p class="note">Кликните в поле. Раз в 3 с value меняется «с сервера»: каждый раз это новый input. Фокус не теряется только потому, что редактор сам переносит его на новый input (_renderTemplatedField, фикс T1259996). Всё, что клиент повесил на старый input (свои атрибуты, обработчики), пропадает.</p>
+                <div id="focus-template"></div>
+                <pre id="focus-template-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>fieldAddons + searchEnabled</h3>
+                <p class="note">Тот же таймер. Меняется только текст в том же самом input, фокус никуда не уходит.</p>
+                <div id="focus-addons"></div>
+                <pre id="focus-addons-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const colors = [
+                { id: 1, name: 'Yellow', hex: '#facc15' },
+                { id: 2, name: 'Green', hex: '#22c55e' },
+                { id: 3, name: 'Red', hex: '#ef4444' },
+            ];
+            const nextColor = (selectBox) => selectBox.option('value', selectBox.option('value') % 3 + 1);
+            const swatch = (hex) => $('<span class="swatch">').css({ background: hex, marginLeft: '8px' });
+
+            // Collects every <input> the editor has ever had, to show whether it is recreated.
+            const trackInputs = (selectBox) => {
+                const inputs = new Set();
+                const track = () => inputs.add(selectBox.$element().find('input.dx-texteditor-input').get(0));
+                track();
+                new MutationObserver(track).observe(selectBox.$element().get(0), { childList: true, subtree: true });
+                return inputs;
+            };
+
+            // 1. Re-render on every value change
+            let templateCalls = 0;
+            const rerenderTemplate = $('#rerender-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    templateCalls += 1;
+                    $('<div>').dxTextBox({ value: item?.name, readOnly: true }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+            $('#rerender-template-button').dxButton({ text: 'следующий цвет', onClick: () => nextColor(rerenderTemplate) });
+            const templateInputs = trackInputs(rerenderTemplate);
+
+            let addonCalls = 0;
+            const rerenderAddons = $('#rerender-addons').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate(item, container) {
+                        addonCalls += 1;
+                        $(container).append(swatch(item?.hex ?? 'transparent'));
+                    },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+            $('#rerender-addons-button').dxButton({ text: 'следующий цвет', onClick: () => nextColor(rerenderAddons) });
+            const addonInputs = trackInputs(rerenderAddons);
+
+            // 2. E1010
+            try {
+                $('#no-textbox').dxSelectBox({
+                    items: colors,
+                    valueExpr: 'id',
+                    displayExpr: 'name',
+                    value: 2,
+                    // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                    fieldTemplate: (item) => $('<div>').css({ padding: '6px 10px' }).text(`Цвет: ${item?.name}`),
+                    // ▲▲▲ fieldTemplate ▲▲▲
+                });
+            } catch (e) {
+                console.error(e);
+            }
+
+            $('#hidden-textbox').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $(container).append(
+                        $('<div>').css({ padding: '6px 10px' }).text(`Цвет: ${item?.name}`),
+                        $('<div>').dxTextBox({ visible: false }),
+                    );
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            });
+
+            $('#any-markup').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 2,
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: () => $('<span>').css({ margin: '0 4px 0 8px', color: '#888' }).text('Цвет:'),
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            });
+
+            // 3. Value updated while focused
+            const focusTemplate = $('#focus-template').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                searchEnabled: true,
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item?.name }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+            const focusTemplateInputs = trackInputs(focusTemplate);
+
+            const focusAddons = $('#focus-addons').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                value: 1,
+                searchEnabled: true,
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: {
+                    beforeTemplate: (item, container) => { $(container).append(swatch(item?.hex ?? 'transparent')); },
+                },
+                // ▲▲▲ fieldAddons ▲▲▲
+            }).dxSelectBox('instance');
+            const focusAddonsInputs = trackInputs(focusAddons);
+
+            setInterval(() => { nextColor(focusTemplate); nextColor(focusAddons); }, 3000);
+
+            setInterval(() => {
+                $('#rerender-template-status').text(`вызовов шаблона: ${templateCalls}\nразных <input>: ${templateInputs.size}`);
+                $('#rerender-addons-status').text(`вызовов шаблона: ${addonCalls}\nразных <input>: ${addonInputs.size}`);
+                $('#focus-template-status').text(`фокус в поле: ${focusTemplate.$element().find(':focus').length > 0}\nразных <input>: ${focusTemplateInputs.size}`);
+                $('#focus-addons-status').text(`фокус в поле: ${focusAddons.$element().find(':focus').length > 0}\nразных <input>: ${focusAddonsInputs.size}`);
+            }, 300);
+        });
+    </script>
+</body>
+</html>

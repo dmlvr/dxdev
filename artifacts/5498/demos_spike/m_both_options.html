@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Миграция: обёртка с fieldTemplate и fieldAddons</title>
+    <link rel="stylesheet" type="text/css" href="../builds/spike/css/dx.fluent.blue.light.css" />
+    <link rel="stylesheet" type="text/css" href="../demos.css" />
+    <script type="text/javascript" src="../builds/spike/js/jquery.js"></script>
+    <script type="text/javascript" src="../builds/spike/js/dx.all.debug.js" charset="utf-8"></script>
+</head>
+<body class="dx-surface">
+    <div class="nav"><a href="index.html">← после спайка: все демки</a> · <a href="../demos_main/index.html">main сейчас →</a></div>
+    <h1>Миграция: обёртка с fieldTemplate и fieldAddons</h1>
+    <p class="lead">S8 · T1327350. Компания делает свою обёртку над SelectBox и пробрасывает обе опции. Новое: объект fieldAddons полностью отключает fieldTemplate (PR 1, A4).</p>
+
+    <section>
+        <h2>Обёртка передаёт обе опции, одна из них «пустая»</h2>
+        <p class="tickets">T1327350: даже { beforeTemplate: undefined, afterTemplate: undefined } выключал fieldTemplate, а редактор оставался «наполовину»</p>
+        <div class="cols">
+            <div class="before">
+                <h3>Обёртка передаёт fieldAddons: null</h3>
+                <p class="note">Рабочий вариант и на main, и сейчас: null → рендерится fieldTemplate.</p>
+                <div id="addons-null"></div>
+                <pre id="addons-null-status" class="status"></pre>
+            </div>
+            <div class="after">
+                <h3>Обёртка передаёт объект fieldAddons</h3>
+                <p class="note">Объект выигрывает целиком: обычный редактор с placeholder и кнопками на месте. На main здесь кнопки оказывались вне контейнера и пропадал placeholder.</p>
+                <div id="addons-object"></div>
+                <pre id="addons-object-status" class="status"></pre>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        $(() => {
+            const colors = [
+                { id: 1, name: 'Yellow' },
+                { id: 2, name: 'Green' },
+                { id: 3, name: 'Red' },
+            ];
+
+            const addonsNull = $('#addons-null').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                placeholder: 'Выберите цвет',
+                // ▼▼▼ fieldAddons ▼▼▼
+                fieldAddons: null,
+                // ▲▲▲ fieldAddons ▲▲▲
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item?.name, placeholder: 'Выберите цвет' }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            const addonsObject = $('#addons-object').dxSelectBox({
+                items: colors,
+                valueExpr: 'id',
+                displayExpr: 'name',
+                placeholder: 'Выберите цвет',
+                // ▼▼▼ fieldAddons — объект отключает fieldTemplate целиком (SPIKE: PR 1, A4) ▼▼▼
+                fieldAddons: { beforeTemplate: undefined, afterTemplate: undefined },
+                // ▲▲▲ fieldAddons ▲▲▲
+                // ▼▼▼ fieldTemplate (deprecated) ▼▼▼
+                fieldTemplate(item, container) {
+                    $('<div>').dxTextBox({ value: item?.name }).appendTo(container);
+                },
+                // ▲▲▲ fieldTemplate ▲▲▲
+            }).dxSelectBox('instance');
+
+            const describe = (selectBox) => {
+                const $element = selectBox.$element();
+                return [
+                    `placeholder: ${$element.find('.dx-placeholder').length > 0}`,
+                    `кнопки внутри .dx-texteditor-container: ${$element.find('.dx-texteditor-buttons-container').parent().hasClass('dx-texteditor-container')}`,
+                    `обёртка fieldTemplate: ${$element.find('.dx-dropdowneditor-field-template-wrapper').length > 0}`,
+                ].join('\n');
+            };
+
+            setInterval(() => {
+                $('#addons-null-status').text(describe(addonsNull));
+                $('#addons-object-status').text(describe(addonsObject));
+            }, 300);
+        });
+    </script>
+</body>
+</html>
